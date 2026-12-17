@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clean Voice: noise remover, de-esser and auto-tune</title>
+<meta name="claude:search" content="Audio cleaner and voice enhancer that runs in the browser. Upload a recording, remove background noise, cut low rumble, tame harsh S sounds, auto-tune the pitch to a key and scale, and raise loudness with a limiter so it never clips. Compare original and cleaned waveforms, then download a WAV. Similar to a simple podcast or vocal cleanup tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f5;--panel:#fff;--panel2:#f3f4f9;--ink:#121a2c;--mute:#5d6a84;--line:#d8dde8;--acc:#e08a00;--accink:#1a1100;--wave:#e08a00;--wave2:#a9b2c6;--shadow:0 1px 2px rgba(18,26,44,.06),0 10px 28px rgba(18,26,44,.07);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1322;--panel:#151d33;--panel2:#1b2540;--ink:#e9eefb;--mute:#93a1c0;--line:#27324f;--acc:#ffb02e;--wave:#ffb02e;--wave2:#4a5a82;--shadow:none}}
+:root[data-theme="dark"]{--bg:#0d1322;--panel:#151d33;--panel2:#1b2540;--ink:#e9eefb;--mute:#93a1c0;--line:#27324f;--acc:#ffb02e;--wave:#ffb02e;--wave2:#4a5a82;--shadow:none}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans","Segoe UI",system-ui,sans-serif}
+h1,h2,h3,.brand{font-family:"Sora","Segoe UI",system-ui,sans-serif}
+.page{max-width:1080px;margin:0 auto;padding:20px 20px 64px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 36px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.bar span.pill{color:var(--mute);font-size:14px;border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+h1{font-size:clamp(32px,5.4vw,54px);line-height:1.06;letter-spacing:-.025em;margin:0 0 14px;max-width:16ch}
+.lead{color:var(--mute);max-width:56ch;margin:0 0 32px;font-size:18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.stage{padding:18px;position:sticky;top:12px}
+@media(max-width:860px){.stage{position:static}}
+.drop{display:flex;align-items:center;gap:12px;border:1.5px dashed var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;background:var(--panel2)}
+.drop:hover,.drop.on,.drop:focus-within{border-color:var(--acc)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop b{display:block;font-weight:700}.drop small{color:var(--mute)}
+.ico{flex:none;width:40px;height:40px;border-radius:10px;background:var(--acc);color:var(--accink);display:grid;place-items:center}
+.wave{position:relative;margin:16px 0 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+canvas{display:block;width:100%;height:190px}
+.ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);text-align:center;padding:12px}
+.key{display:flex;gap:16px;color:var(--mute);font-size:13px;margin:0 0 14px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--wave2)}.key i.c{background:var(--wave)}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:10px}
+.seg button{background:none;color:var(--mute);padding:7px 16px;border-radius:8px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+audio{width:100%;display:block}
+.act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.note{color:var(--mute);font-size:14px;margin:12px 0 0}
+.chain{display:grid;gap:12px;position:relative}
+.mod{display:grid;grid-template-columns:36px 1fr;gap:14px;padding:16px}
+.n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 15px "Sora",sans-serif;background:var(--panel2);color:var(--acc);border:1px solid var(--line)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:2px}
+.mod h3{margin:0;font-size:16px;font-weight:600}
+.mod p{margin:0 0 6px;color:var(--mute);font-size:14px}
+.ctl{margin-top:10px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.ctl output{color:var(--acc);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);margin:6px 0 0}
+select{font:inherit;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.sw{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer}
+.sw input{accent-color:var(--acc);width:18px;height:18px}
+.mod.off .body{opacity:.45;pointer-events:none}
+button,.btn{font:inherit;font-weight:700;background:var(--acc);color:var(--accink);border:0;border-radius:10px;padding:13px 22px;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.45;cursor:not-allowed}
+.go{width:100%;font-size:17px;padding:15px}
+.btn.alt{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#st{color:var(--mute);margin:10px 0 0;min-height:1.5em;text-align:center}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="bar"><div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="var(--acc)"/><g fill="var(--accink)"><rect x="5" y="11" width="2.6" height="6" rx="1.3"/><rect x="9.6" y="7" width="2.6" height="14" rx="1.3"/><rect x="14.2" y="4.5" width="2.6" height="19" rx="1.3"/><rect x="18.8" y="9" width="2.6" height="10" rx="1.3"/><rect x="23" y="12" width="2" height="4" rx="1"/></g></svg>Clean Voice</div><span class="pill">Runs on your device, nothing is uploaded</span></div>
+<h1>Studio-clean your voice recordings.</h1>
+<p class="lead">Remove noise and rumble, soften harsh S sounds, tune off-key notes and raise the volume without distortion. Your file goes through five steps, in the order shown on the right.</p>
+<div class="grid">
+<section class="card stage" aria-label="Audio">
+<label class="drop" id="drop"><input type="file" id="file" accept="audio/*,video/*"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg></span><span><b id="fname">Choose an audio file</b><small>or drop it here. MP3, WAV, M4A, OGG</small></span></label>
+<div class="wave"><canvas id="cv"></canvas><div class="ph" id="ph">Your waveform will appear here</div></div>
+<div class="key"><span><i></i>Original</span><span><i class="c"></i>Cleaned</span></div>
+<div class="seg" role="group" aria-label="Which version to play"><button id="segO" aria-pressed="true">Original</button><button id="segC" aria-pressed="false" disabled>Cleaned</button></div>
+<audio id="a" controls></audio>
+<div class="act"><a class="btn" id="dl" download="cleaned.wav" hidden>Download WAV</a></div>
+<p class="note" id="stats"></p>
+<p class="note">No tool can remove every trace of noise from every recording. If the voice sounds watery, lower Noise reduction a little. Auto-tune works best on a single voice with no music.</p>
+</section>
+<section class="chain" aria-label="Processing steps">
+<div class="card mod"><div class="n">1</div><div><div class="hd"><h3>Low-cut</h3></div><p>Deletes rumble, hum and wind below the cutoff.</p><div class="ctl"><label for="hp">Cutoff <output id="hpO"></output></label><input id="hp" type="range" min="40" max="300" step="5" value="100"></div></div></div>
+<div class="card mod"><div class="n">2</div><div><div class="hd"><h3>Noise reduction</h3></div><p>Learns the background noise and subtracts it.</p><div class="ctl"><label for="nr">Strength <output id="nrO"></output></label><input id="nr" type="range" min="0" max="100" value="70"></div></div></div>
+<div class="card mod off" id="atMod"><div class="n">3</div><div><div class="hd"><h3>Auto-tune</h3><label class="sw"><input type="checkbox" id="atOn"> On</label></div><p>Moves each sung note to the nearest note of the scale.</p><div class="body"><div class="two"><div><label for="key" style="font-size:14px;font-weight:600">Key</label><select id="key"></select></div><div><label for="scale" style="font-size:14px;font-weight:600">Scale</label><select id="scale"><option value="major">Major</option><option value="minor">Minor</option><option value="chromatic">Chromatic</option></select></div></div><div class="ctl"><label for="am">Correction <output id="amO"></output></label><input id="am" type="range" min="0" max="100" value="80"></div><div class="ctl"><label for="sp">Retune speed <output id="spO"></output></label><input id="sp" type="range" min="0" max="100" value="25"></div></div></div></div>
+<div class="card mod"><div class="n">4</div><div><div class="hd"><h3>De-esser</h3></div><p>Reduces sharp S and SH sounds only when they spike.</p><div class="ctl"><label for="ds">Strength <output id="dsO"></output></label><input id="ds" type="range" min="0" max="100" value="50"></div></div></div>
+<div class="card mod"><div class="n">5</div><div><div class="hd"><h3>Gain and limiter</h3><label class="sw"><input type="checkbox" id="auto" checked> Auto</label></div><p>Makes the voice louder. The limiter stops it from clipping.</p><div class="ctl"><label for="gn">Gain <output id="gnO"></output></label><input id="gn" type="range" min="0" max="24" value="6"></div></div></div>
+<button class="go" id="go" disabled>Clean audio</button><p id="st" role="status"></p>
+</section></div></div>
+<script>
+const $=id=>document.getElementById(id);
+let buf=null,AC=null,cleaned=null,origUrl='',cleanUrl='';
+const NOTE=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+$('key').innerHTML='<option value="auto">Auto-detect</option>'+NOTE.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('');
+const ui=[['nr',v=>v+'%'],['hp',v=>v+' Hz'],['ds',v=>v+'%'],['gn',v=>'+'+v+' dB'],['am',v=>v+'%'],['sp',v=>['Instant','Fast','Medium','Slow','Natural'][Math.min(4,Math.floor(v/20))]]];
+ui.forEach(([id,f])=>{const e=$(id),u=()=>$(id+'O').textContent=f(e.value);e.oninput=u;u()});
+$('auto').onchange=()=>{$('gn').disabled=$('auto').checked};$('gn').disabled=true;
+$('atOn').onchange=()=>$('atMod').classList.toggle('off',!$('atOn').checked);
+function view(w){if(w=='c'&&!cleanUrl)return;const a=$('a'),t=a.currentTime,pl=!a.paused;a.src=w=='c'?cleanUrl:origUrl;a.onloadedmetadata=()=>{a.currentTime=t;if(pl)a.play()};$('segO').setAttribute('aria-pressed',w!='c');$('segC').setAttribute('aria-pressed',w=='c')}
+$('segO').onclick=()=>view('o');$('segC').onclick=()=>view('c');
+async function load(f){
+  if(!f)return;$('fname').textContent=f.name;$('st').textContent='Reading file…';
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    buf=await AC.decodeAudioData(await f.arrayBuffer());
+    cleaned=null;cleanUrl='';origUrl=URL.createObjectURL(f);$('segC').disabled=true;$('dl').hidden=true;$('stats').textContent='';view('o');
+    $('ph').hidden=true;draw();$('go').disabled=false;$('st').textContent='Ready: '+buf.duration.toFixed(1)+' s, '+buf.numberOfChannels+' channel(s).';
+  }catch(e){$('st').textContent='This file could not be decoded. Try an MP3 or WAV file.'}
+}
+$('file').onchange=e=>load(e.target.files[0]);
+const dr=$('drop');['dragover','dragenter'].forEach(t=>dr.addEventListener(t,e=>{e.preventDefault();dr.classList.add('on')}));
+['dragleave','drop'].forEach(t=>dr.addEventListener(t,e=>{e.preventDefault();dr.classList.remove('on')}));
+dr.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+addEventListener('resize',()=>buf&&draw());
+function bq(x,sr,fc,hp){ // RBJ biquad, high-pass or low-pass
+  const w=2*Math.PI*fc/sr,c=Math.cos(w),a=Math.sin(w)/1.414,a0=1+a;
+  const b0=(hp?(1+c):(1-c))/2/a0,b1=(hp?-(1+c):(1-c))/a0,b2=b0,a1=-2*c/a0,a2=(1-a)/a0;
+  const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
+  for(let i=0;i<x.length;i++){const v=x[i],o=b0*v+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=v;y2=y1;y1=o;y[i]=o}
+  return y}
+function fft(re,im,inv){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inv?-1:1),wr=Math.cos(ang),wi=Math.sin(ang);
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const a=i+k,b=a+len/2,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;
+      re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
+  if(inv)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}}
+function denoise(x,s){ // spectral subtraction, noise profile from the quietest 15% of frames
+  const N=2048,H=512,W=new Float32Array(N);for(let i=0;i<N;i++)W[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  const P=new Float32Array(x.length+2*N);P.set(x,N);const F=Math.floor((P.length-N)/H)+1,E=new Float32Array(F);
+  for(let f=0;f<F;f++){let e=0;for(let i=0;i<N;i+=4){const v=P[f*H+i];e+=v*v}E[f]=e}
+  const thr=[...E].sort((a,b)=>a-b)[Math.floor(F*.15)],noise=new Float32Array(N/2+1),re=new Float32Array(N),im=new Float32Array(N);let cnt=0;
+  for(let f=0;f<F;f++){if(E[f]>thr)continue;for(let i=0;i<N;i++){re[i]=P[f*H+i]*W[i];im[i]=0}fft(re,im);for(let k=0;k<=N/2;k++)noise[k]+=Math.hypot(re[k],im[k]);cnt++}
+  for(let k=0;k<=N/2;k++)noise[k]/=Math.max(cnt,1);
+  const al=1+s*3,fl=0.12-s*0.1,out=new Float32Array(P.length),prev=new Float32Array(N/2+1).fill(1),g=new Float32Array(N/2+1);
+  for(let f=0;f<F;f++){const o=f*H;for(let i=0;i<N;i++){re[i]=P[o+i]*W[i];im[i]=0}fft(re,im);
+    for(let k=0;k<=N/2;k++){const m=Math.hypot(re[k],im[k])+1e-9;g[k]=Math.max(m-al*noise[k],fl*m)/m}
+    for(let k=0;k<=N/2;k++){const sm=(g[Math.max(k-1,0)]+g[k]*2+g[Math.min(k+1,N/2)])/4,v=.5*sm+.5*prev[k];prev[k]=v;re[k]*=v;im[k]*=v;if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k]}}
+    fft(re,im,true);for(let i=0;i<N;i++)out[o+i]+=re[i]*W[i]/1.5}
+  return out.slice(N,N+x.length)}
+function deess(x,sr,s){
+  const b=bq(x,sr,5500,true),env=new Float32Array(x.length),ca=Math.exp(-1/(sr*.001)),cr=Math.exp(-1/(sr*.05));let e=0;
+  for(let i=0;i<x.length;i++){const a=Math.abs(b[i]);e=a>e?ca*e+(1-ca)*a:cr*e+(1-cr)*a;env[i]=e}
+  const smp=[];for(let i=0;i<env.length;i+=64)smp.push(env[i]);smp.sort((a,c)=>a-c);
+  const thr=Math.max(smp[Math.floor(smp.length*.7)]*(1.3-s*.8),1e-5),ex=1-1/(2+s*6),y=new Float32Array(x.length);
+  for(let i=0;i<x.length;i++){const g=env[i]>thr?Math.pow(thr/env[i],ex):1;y[i]=x[i]-b[i]+b[i]*g}
+  return y}
+function limit(x,ceil,sr){
+  const n=x.length,la=Math.round(sr*.005),rel=Math.round(sr*.08),g=new Float32Array(n);
+  for(let i=0;i<n;i++){const a=Math.abs(x[i]);g[i]=a>ceil?ceil/a:1}
+  for(let i=n-2;i>=0;i--)g[i]=Math.min(g[i],g[i+1]+1/la);
+  for(let i=1;i<n;i++)g[i]=Math.min(g[i],g[i-1]+1/rel);
+  const y=new Float32Array(n);for(let i=0;i<n;i++)y[i]=Math.max(-ceil,Math.min(ceil,x[i]*g[i]));return y}
+
+function f0track(x,sr,H){ // pitch per frame as a MIDI number, NaN when unvoiced
+  const D=4,sd=sr/D,n=Math.floor(x.length/D),d=new Float32Array(n);
+  for(let i=0;i<n;i++)d[i]=(x[4*i]+x[4*i+1]+x[4*i+2]+x[4*i+3])/4;
+  const q=new Float64Array(n+1);for(let i=0;i<n;i++)q[i+1]=q[i]+d[i]*d[i];
+  const lo=Math.floor(sd/600),hi=Math.ceil(sd/75),Wn=320,F=Math.ceil(x.length/H),m=new Float32Array(F).fill(NaN),R=new Float32Array(hi+2);
+  let pk=0;for(let i=0;i<x.length;i+=16)pk=Math.max(pk,Math.abs(x[i]));
+  for(let f=0;f<F;f++){const s=Math.floor(f*H/D)-Wn/2;if(s<0||s+Wn+hi+2>n)continue;
+    const e0=q[s+Wn]-q[s];if(Math.sqrt(e0/Wn)<pk*.02)continue;
+    for(let L=lo-1;L<=hi+1;L++){let nu=0;for(let i=s;i<s+Wn;i++)nu+=d[i]*d[i+L];R[L]=nu/Math.sqrt(e0*(q[s+L+Wn]-q[s+L])+1e-12)}
+    let bl=lo,bv=0;for(let L=lo;L<=hi;L++)if(R[L]>bv){bv=R[L];bl=L}
+    if(bv<.7)continue;
+    for(let L=lo;L<=hi;L++)if(R[L]>=.9*bv&&R[L]>=R[L-1]&&R[L]>=R[L+1]){bl=L;break}
+    const a=R[bl-1],b=R[bl],g=R[bl+1],sh=.5*(a-g)/(a-2*b+g||1e-9);
+    m[f]=69+12*Math.log2(sd/(bl+sh)/440)}
+  return m}
+function snap(m,iv){let b=m,bd=1e9;const r=Math.round(m);for(let c=r-7;c<=r+7;c++)if(iv[((c%12)+12)%12]){const d=Math.abs(c-m);if(d<bd){bd=d;b=c}}return b}
+function autotune(x,sr,o){
+  const H=512,m0=f0track(x,sr,H),F=m0.length,m=new Float32Array(F).fill(NaN);
+  for(let f=0;f<F;f++){const a=[];for(let j=f-2;j<=f+2;j++)if(j>=0&&j<F&&m0[j]==m0[j])a.push(m0[j]);if(a.length>=3){a.sort((p,q)=>p-q);m[f]=a[a.length>>1]}}
+  if(!o.iv){const MAJ=[0,2,4,5,7,9,11],MIN=[0,2,3,5,7,8,10];let root=0,iv=new Array(12).fill(true);
+    if(o.scale!='chromatic'){let k=+o.key;
+      if(o.key=='auto'){const h=new Array(12).fill(0);m.forEach(v=>{if(v==v)h[((Math.round(v)%12)+12)%12]++});let bs=-1;
+        for(let t=0;t<12;t++){const sc=MAJ.reduce((s,i)=>s+h[(t+i)%12],0);if(sc>bs){bs=sc;k=t}}
+        root=o.scale=='minor'?(k+9)%12:k}else root=k;
+      iv=new Array(12).fill(false);(o.scale=='minor'?MIN:MAJ).forEach(i=>iv[(root+i)%12]=true)}
+    o.iv=iv;o.label=o.scale=='chromatic'?'chromatic':NOTE[root]+' '+o.scale}
+  const tau=.005+o.sp/100*.25,k=1-Math.exp(-H/sr/tau),T=new Float32Array(F+1),P=new Float32Array(F+1);let r=1,per=sr/150;
+  for(let f=0;f<F;f++){let tg=1;if(m[f]==m[f]){tg=Math.pow(2,o.amt*(snap(m[f],o.iv)-m[f])/12);per=sr/(440*Math.pow(2,(m[f]-69)/12))}r+=(tg-r)*k;T[f]=r;P[f]=per}
+  T[F]=T[F-1];P[F]=P[F-1];
+  const y=new Float32Array(x.length),rd=(t)=>{if(t<0)return 0;const i=t|0,fr=t-i;return x[i]*(1-fr)+(x[i+1]||0)*fr};let p=0;
+  for(let i=0;i<x.length;i++){const f=(i/H)|0,u=(i%H)/H,rt=T[f]+(T[f+1]-T[f])*u,Wd=4*(P[f]+(P[f+1]-P[f])*u);
+    p+=(1-rt)/Wd;p-=Math.floor(p);const p2=(p+.5)%1,g=Math.sin(Math.PI*p)**2;
+    y[i]=g*rd(i-p*Wd)+(1-g)*rd(i-p2*Wd)}
+  return y}
+
+const tick=()=>new Promise(r=>setTimeout(r,20));
+$('go').onclick=async()=>{
+  const st=$('st');$('go').disabled=true;const sr=buf.sampleRate,nr=$('nr').value/100,hp=+$('hp').value,ds=$('ds').value/100;let ch=[];
+  const at=$('atOn').checked,o={key:$('key').value,scale:$('scale').value,amt:$('am').value/100,sp:+$('sp').value,iv:null};
+  try{for(let c=0;c<buf.numberOfChannels;c++){const tg='Channel '+(c+1)+': ';
+    st.textContent=tg+'removing rumble…';await tick();let x=bq(bq(buf.getChannelData(c),sr,hp,true),sr,hp,true);
+    if(nr>0){st.textContent=tg+'removing noise…';await tick();x=denoise(x,nr)}
+    if(at){st.textContent=tg+'tuning pitch…';await tick();x=autotune(x,sr,o)}
+    if(ds>0){st.textContent=tg+'softening S sounds…';await tick();x=deess(x,sr,ds)}
+    ch.push(x)}
+    let gain=Math.pow(10,$('gn').value/20);
+    if($('auto').checked){let s=0,n=0,pk=0;ch.forEach(x=>{for(let i=0;i<x.length;i++)pk=Math.max(pk,Math.abs(x[i]))});
+      ch.forEach(x=>{for(let i=0;i<x.length;i+=3)if(Math.abs(x[i])>pk*.05){s+=x[i]*x[i];n++}});
+      gain=Math.min(Math.pow(10,-16/20)/(Math.sqrt(s/Math.max(n,1))||1e-4),Math.pow(10,24/20))}
+    st.textContent='Boosting and limiting…';await tick();
+    ch=ch.map(x=>{const y=new Float32Array(x.length);for(let i=0;i<x.length;i++)y[i]=x[i]*gain;return limit(y,.97,sr)});
+    cleaned=ch;cleanUrl=URL.createObjectURL(wav(ch,sr));$('dl').href=cleanUrl;$('dl').hidden=false;$('segC').disabled=false;view('c');draw();
+    let pk=0;ch.forEach(x=>{for(let i=0;i<x.length;i++)pk=Math.max(pk,Math.abs(x[i]))});
+    $('stats').textContent='Gain applied: +'+(20*Math.log10(gain)).toFixed(1)+' dB. Peak: '+(20*Math.log10(pk)).toFixed(1)+' dBFS, so no clipping.'+(at?' Auto-tune scale: '+o.label+'.':'');
+    st.textContent='Done. Switch between Original and Cleaned to compare.';
+  }catch(e){st.textContent='Something went wrong while processing. Try a shorter file.'}
+  $('go').disabled=false};
+function wav(ch,sr){const n=ch[0].length,nc=ch.length,d=new DataView(new ArrayBuffer(44+n*nc*2));
+  const w=(o,s)=>[...s].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');d.setUint32(4,36+n*nc*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,nc,true);d.setUint32(24,sr,true);d.setUint32(28,sr*nc*2,true);d.setUint16(32,nc*2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*nc*2,true);
+  let o=44;for(let i=0;i<n;i++)for(let c=0;c<nc;c++){d.setInt16(o,Math.round(Math.max(-1,Math.min(1,ch[c][i]))*32767),true);o+=2}
+  return new Blob([d],{type:'audio/wav'})}
+function draw(){const cv=$('cv'),r=devicePixelRatio||1,w=Math.floor(cv.clientWidth*r),h=Math.floor(cv.clientHeight*r);cv.width=w;cv.height=h;const t=cv.getContext('2d'),cs=getComputedStyle(document.documentElement);
+  [[buf&&buf.getChannelData(0),'--wave2'],[cleaned&&cleaned[0],'--wave']].forEach(([x,v])=>{if(!x)return;t.fillStyle=cs.getPropertyValue(v).trim();const st=Math.max(1,Math.floor(x.length/w));
+    for(let i=0;i<w;i++){let mx=0;for(let j=0;j<st;j+=Math.max(1,st>>4))mx=Math.max(mx,Math.abs(x[i*st+j]||0));const bh=Math.max(2,mx*h*.92);t.fillRect(i,(h-bh)/2,Math.max(1,r*.8),bh)}})}
+</script>
+</body>
+</html>
